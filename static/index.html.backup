@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HelixAI</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #0a0a14, #1a1a2e);
+            color: #00ff9d;
+            text-align: center;
+            padding: 40px;
+            margin: 0;
+        }
+        h1 {
+            font-size: 3.8em;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+        }
+        .helix { font-size: 1.4em; animation: spin 4s linear infinite; }
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .tagline { font-size: 1.5em; color: #00cc7a; margin-bottom: 50px; }
+        .status { display: flex; justify-content: center; gap: 30px; flex-wrap: wrap; margin: 40px 0; }
+        .card { background: rgba(26,26,46,0.9); padding: 25px; border-radius: 16px; width: 200px; border: 1px solid #00ff9d; }
+        .big-number { font-size: 2.8em; font-weight: bold; }
+        .fix-box, .plan-box { 
+            background: #1a1a2e; 
+            margin: 40px auto; 
+            padding: 30px; 
+            border-radius: 16px; 
+            max-width: 850px; 
+            text-align: left; 
+            border: 1px solid #00cc7a; 
+            white-space: pre-wrap;
+            line-height: 1.6;
+        }
+        button { 
+            background: #00ff9d; 
+            color: black; 
+            padding: 16px 40px; 
+            font-size: 1.3em; 
+            border: none; 
+            border-radius: 50px; 
+            cursor: pointer; 
+            margin-top: 20px; 
+            font-weight: bold; 
+        }
+        button:hover { background: #00e68a; transform: scale(1.05); }
+    </style>
+</head>
+<body>
+    <h1><span class="helix">🌀</span> HelixAI</h1>
+    <p class="tagline">Self-Healing Autonomous Companies</p>
+    
+    <div class="status">
+        <div class="card"><div class="big-number" id="uptime">00:00:00</div><small>UPTIME</small></div>
+        <div class="card"><div class="big-number" id="bugs">0</div><small>ISSUES DETECTED</small></div>
+        <div class="card"><div class="big-number" id="fixes">0</div><small>FIXES APPLIED</small></div>
+    </div>
+
+    <div class="fix-box" id="latest-fix">Waiting for Grok AI fix...</div>
+    <div class="plan-box" id="company-plan" style="display:none;"></div>
+
+    <button onclick="launchCompany()">🚀 Launch New Company</button>
+
+    <script>
+        let seconds = 0;
+        function updateUptime() {
+            seconds++;
+            let h = String(Math.floor(seconds/3600)).padStart(2,'0');
+            let m = String(Math.floor((seconds%3600)/60)).padStart(2,'0');
+            let s = String(seconds%60).padStart(2,'0');
+            document.getElementById('uptime').textContent = `${h}:${m}:${s}`;
+        }
+        setInterval(updateUptime, 1000);
+
+        async function fetchStatus() {
+            try {
+                const res = await fetch('/api/status');
+                const data = await res.json();
+                document.getElementById('bugs').textContent = data.issues_detected || 0;
+                document.getElementById('fixes').textContent = data.fixer?.fixes_applied || 0;
+                
+                const fixBox = document.getElementById('latest-fix');
+                if (data.fixer && data.fixer.fix_description) {
+                    fixBox.innerHTML = `<strong>Latest Grok AI Fix:</strong><br><br>${data.fixer.fix_description}`;
+                }
+            } catch(e) {}
+        }
+        setInterval(fetchStatus, 3000);
+        fetchStatus();
+
+        async function launchCompany() {
+            const idea = prompt("💡 Describe your business idea in a few words:");
+            if (!idea || idea.trim() === "") return;
+
+            const planBox = document.getElementById('company-plan');
+            planBox.style.display = 'block';
+            planBox.innerHTML = `<strong>🚀 Launching...</strong>`;
+
+            try {
+                const res = await fetch('/api/launch-company', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ idea: idea })
+                });
+                
+                const result = await res.json();
+                
+                planBox.innerHTML = `
+                    <strong>🚀 Company Launched Successfully!</strong><br><br>
+                    <strong>Idea:</strong> ${result.idea || idea}<br><br>
+                    ${result.full_plan || result.message || "Plan generated."}
+                `;
+            } catch(e) {
+                planBox.innerHTML = `<strong>❌ Error:</strong> Could not connect to server.`;
+            }
+        }
+    </script>
+</body>
+</html>

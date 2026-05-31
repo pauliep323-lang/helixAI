@@ -1,0 +1,79 @@
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+import uvicorn
+from core.agents.observer import observer
+from core.agents.fixer import fixer
+from dotenv import load_dotenv
+import os
+from langchain_xai import ChatXAI
+from langchain_core.messages import HumanMessage
+
+load_dotenv()
+
+app = FastAPI(title="HelixAI", description="Self-Healing Autonomous Companies")
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+llm = ChatXAI(
+    model="grok-3",
+    api_key=os.getenv("XAI_API_KEY"),
+    temperature=0.7
+)
+
+@app.get("/")
+async def root():
+    with open("static/index.html") as f:
+        return HTMLResponse(f.read())
+
+@app.get("/api/status")
+async def status():
+    scan_result = observer.scan()
+    if scan_result["issues_detected"] > 0:
+        fix_result = fixer.attempt_fix("Detected issue in AI pipeline")
+        return {**scan_result, "fixer": fix_result}
+    return scan_result
+
+@app.post("/api/launch-company")
+async def launch_company(data: dict):
+    idea = data.get("idea", "No idea provided")
+    
+    prompt = f"""
+Create a new autonomous company based on this idea:
+
+Idea: {idea}
+
+Respond with this exact format:
+
+**Company Name:** [Catchy name]
+**Description:** [2-3 sentence description]
+**Tech Stack:** [List 4-6 key technologies]
+**Next Steps:** 
+1. [Step 1]
+2. [Step 2]
+3. [Step 3]
+
+Be creative and professional.
+"""
+
+    try:
+        response = llm.invoke([HumanMessage(content=prompt)])
+        ai_plan = response.content.strip()
+        
+        return {
+            "success": True,
+            "company_name": "Generated Company",
+            "idea": idea,
+            "full_plan": ai_plan,
+            "status": "🚀 Successfully Launched!"
+        }
+    except Exception as e:
+        return {
+            "success": False,
+            "idea": idea,
+            "full_plan": f"Error: {str(e)}",
+            "status": "Failed to generate plan"
+        }
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=8000)
